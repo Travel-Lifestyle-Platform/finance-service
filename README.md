@@ -70,11 +70,12 @@ Every call needs an Authentik access token (validated here too); the caller's `i
 | `GET /rates` | currencies and today's ECB rates |
 | `GET`/`PUT /income` `{month: base\|YYYY-MM, amount}` | the owner's income (encrypted at rest) |
 | `GET`/`POST /recurring`, `PUT`/`DELETE /recurring/{id}`, `PUT /recurring/{id}/month` | recurring costs, one month different or skipped |
+| `GET /available` | only `{leftPerMonth, rough}` — what Travel may know (ADR-010) |
 | `GET /receipts/matches?at=` | ticked products around a receipt's time |
 | `POST /receipts` `{receiptId, store, purchasedAt, lines, total?}` | the confirmed receipt; replaces estimated trips within ±1 h |
 | `GET /actuator/health/{liveness,readiness}` | probes, no token |
 
-Events (ADR-023): consumes `shopping.purchase.recorded.v1` (queue `finance.purchase-recorded`) and `identity.deleted.v1` (`finance.identity-deleted`); publishes `finance.receipt.confirmed.v1` on exchange `finance` through the outbox.
+Events (ADR-023): consumes `shopping.purchase.recorded.v1` (queue `finance.purchase-recorded`) and `identity.deleted.v1` (`finance.identity-deleted`); publishes `finance.receipt.confirmed.v1` and `finance.nudge.ready.v1` ("Is … paid?" on the due day at 09:00, Mondays "N expenses have no amount yet") on exchange `finance` through the outbox.
 
 Reached through `api-gateway` (`/api/finance/**`). Owns the `finance` database, schema `finance` (Flyway).
 
@@ -92,4 +93,4 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tests, builds, scans
 
 ## 12. Known repository-specific standards and deviations
 
-None. Not yet: nudges (`nudge.ready`, no Notifications consumer), per-category budget limits.
+None. Not yet: per-category budget limits.

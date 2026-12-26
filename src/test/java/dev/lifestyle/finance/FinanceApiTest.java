@@ -273,6 +273,34 @@ class FinanceApiTest {
 		assertThat(rabbit.receive(TestcontainersConfiguration.SEEN, 1000)).isNull(); // one event, not two
 	}
 
+	@Autowired
+	Nudges nudges;
+
+	@Test
+	void travelSeesOnlyWhatIsLeftAndNudgesAskOnce() throws Exception {
+		Person p = new Person();
+		p.call(get("/available")).andExpect(jsonPath("$.leftPerMonth").doesNotExist());
+		p.json(put("/income"), "{\"month\":\"base\",\"amount\":2000}").andExpect(status().isNoContent());
+		p.json(post("/recurring"), "{\"name\":\"rent " + p.subject + "\",\"amount\":500,\"dayOfMonth\":1}").andExpect(status().isOk());
+		p.call(get("/available")).andExpect(jsonPath("$.leftPerMonth").value(1500)).andExpect(jsonPath("$.income").doesNotExist());
+		p.add("{\"text\":\"lunch\"}"); // no amount
+		while (rabbit.receive(TestcontainersConfiguration.SEEN) != null) {
+			// drain events of other tests
+		}
+		nudges.paid();
+		nudges.paid();
+		nudges.missing();
+		nudges.missing();
+		List<String> mine = new java.util.ArrayList<>();
+		for (Message m; (m = rabbit.receive(TestcontainersConfiguration.SEEN, 2000)) != null;) {
+			String json = new String(m.getBody(), StandardCharsets.UTF_8);
+			if (json.contains(p.identityId.toString()) && json.contains("nudge.ready")) {
+				mine.add(JsonPath.read(json, "$.data.text"));
+			}
+		}
+		assertThat(mine).containsExactlyInAnyOrder("Is rent " + p.subject + " paid? (500.00 EUR)", "1 expense has no amount yet");
+	}
+
 	@Test
 	void identityDeletedRemovesEverything() throws Exception {
 		Person p = new Person();

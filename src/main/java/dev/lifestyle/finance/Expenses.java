@@ -170,7 +170,7 @@ class Expenses {
 
 	/** "Delete with data": everything of this person in finance. */
 	void deleteAll(UUID identityId) {
-		for (String table : List.of("expense", "category_choice", "budget", "income", "recurring")) {
+		for (String table : List.of("expense", "category_choice", "budget", "income", "recurring", "nudge_sent")) {
 			db.sql("DELETE FROM finance." + table + " WHERE identity_id = ?").param(identityId).update();
 		}
 	}

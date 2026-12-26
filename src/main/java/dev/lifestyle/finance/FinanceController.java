@@ -99,6 +99,19 @@ class FinanceController {
 		return view.of(m, list, store.budget(identityId).orElse(null), forecast);
 	}
 
+	/**
+	 * Only the derived "left per month" (ADR-010): what Travel may know. Income and costs never leave Finance.
+	 * {@code left} is null when the person has no income set.
+	 */
+	@GetMapping("/available")
+	Map<String, Object> available(@AuthenticationPrincipal Jwt jwt) {
+		Plan.Forecast f = plan.forecast(people.identityId(jwt));
+		Map<String, Object> answer = new java.util.HashMap<>();
+		answer.put("leftPerMonth", f.left());
+		answer.put("rough", f.rough());
+		return answer;
+	}
+
 	@PutMapping("/budget")
 	ResponseEntity<Void> budget(@AuthenticationPrincipal Jwt jwt, @RequestBody Budget budget) {
 		if (budget.monthlyEur() == null) {
