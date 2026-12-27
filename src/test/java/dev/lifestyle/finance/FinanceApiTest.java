@@ -261,7 +261,10 @@ class FinanceApiTest {
 		String body = "{\"receiptId\":\"" + receipt + "\",\"store\":\"Лидл\",\"purchasedAt\":\"" + at.plusSeconds(600)
 				+ "\",\"lines\":[{\"name\":\"ПРЯСНО МЛЯКО 3%\",\"amount\":2.39,\"productKey\":\"мляко\"},"
 				+ "{\"name\":\"ШОКО СЕЛЕКЦИЯ\",\"amount\":7.99},{\"name\":\"ОТСТЪПКА\",\"amount\":-1.00}]}";
-		p.json(post("/receipts"), body).andExpect(jsonPath("$.amount").value(9.38)).andExpect(jsonPath("$.status").value("CONFIRMED"));
+		// The request arrives inside a trace (ADR-026): the event continues it.
+		String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+		p.json(post("/receipts").header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01"), body)
+			.andExpect(jsonPath("$.amount").value(9.38)).andExpect(jsonPath("$.status").value("CONFIRMED"));
 		p.json(post("/receipts"), body).andExpect(status().isOk()); // sent again
 		p.call(get("/expenses")).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].note").value("Лидл"));
 		Message event = await(() -> rabbit.receive(TestcontainersConfiguration.SEEN));
@@ -270,6 +273,7 @@ class FinanceApiTest {
 		assertThat((String) JsonPath.read(json, "$.identityId")).isEqualTo(p.identityId.toString());
 		assertThat((List<?>) JsonPath.read(json, "$.data.lines")).hasSize(1);
 		assertThat(event.getMessageProperties().getReceivedRoutingKey()).isEqualTo("receipt.confirmed.v1");
+		assertThat((String) event.getMessageProperties().getHeader("traceparent")).startsWith("00-" + traceId + "-");
 		assertThat(rabbit.receive(TestcontainersConfiguration.SEEN, 1000)).isNull(); // one event, not two
 	}
 
